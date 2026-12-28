@@ -285,7 +285,7 @@ function Install-TeamsIdler {
     Write-Host "  Script : $destinationFull"
     Write-Host "  Task   : $($script:TaskName) (runs at logon for $User)"
     Write-Host "  Loop   : after $Idle s idle, focus Teams and nudge every $Interval s until mouse/keyboard input"
-    Write-Host "  Log    : $(Join-Path $env:LOCALAPPDATA "$($script:AppFolderName)\teams-idler.log")"
+    Write-Host "  Log    : $(Join-Path (Split-Path -Parent $destinationFull) 'teams-idler.log')"
     Write-Host ''
     Write-Host 'Uninstall with:'
     Write-Host ('  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}" -Uninstall' -f $destinationFull)
@@ -331,7 +331,10 @@ function Invoke-TeamsIdlerRuntime {
         [int]$Poll
     )
 
-    $logDir = Join-Path $env:LOCALAPPDATA $script:AppFolderName
+    $logDir = $PSScriptRoot
+    if (-not $logDir) {
+        $logDir = Join-Path $env:LOCALAPPDATA $script:AppFolderName
+    }
     if (-not (Test-Path -LiteralPath $logDir)) {
         New-Item -ItemType Directory -Path $logDir -Force | Out-Null
     }
