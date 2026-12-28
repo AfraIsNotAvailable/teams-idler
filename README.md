@@ -1,6 +1,6 @@
 # Teams Idler
 
-A single-file PowerShell tool for Windows that keeps Microsoft Teams showing **Available** while you are away from the keyboard.
+A PowerShell tool for Windows that keeps Microsoft Teams showing **Available** while you are away from the keyboard, plus read-only scripts to verify the install and inventory how a PC is managed.
 
 It works by waiting for real system idle, then bringing Teams to the foreground and nudging the mouse a pixel back and forth every few seconds. As soon as you touch the mouse or keyboard, it stops and waits for the next idle period.
 
@@ -17,6 +17,12 @@ iwr -UseBasicParsing 'https://raw.githubusercontent.com/AfraIsNotAvailable/teams
 Approve the UAC prompt. The script installs itself, applies the settings below, registers the background task, and starts it immediately.
 
 Requires Windows 10 or 11 with Windows PowerShell 5.1+.
+
+### UAC and extra PowerShell windows
+
+- **Already-elevated PowerShell:** there is no UAC prompt and **no second terminal**. Setup runs in the current window; the runtime loop runs hidden under Task Scheduler.
+- **Normal (non-elevated) PowerShell:** the script self-elevates. Windows shows one UAC prompt, opens one elevated PowerShell window for setup, and that window closes when setup finishes.
+- The background loop is a hidden `powershell.exe -WindowStyle Hidden` process, not an interactive terminal. If a PowerShell window stays open after setup, it is not the idler loop; check the verification script and `Get-CimInstance Win32_Process`.
 
 ## What setup does
 
@@ -56,6 +62,58 @@ Get-ScheduledTask -TaskName TeamsIdler | Get-ScheduledTaskInfo
 Get-Content "$env:LOCALAPPDATA\TeamsIdler\teams-idler.log" -Tail 20
 ```
 
+Or run the full read-only verifier below.
+
+## Verify an installation (read-only)
+
+`Verify-TeamsIdler.ps1` checks the installed files, the log, the `TeamsIdler` Scheduled Task (trigger, principal, action, arguments, settings, last result), the running runtime process, Teams windows, power timeouts, and `InactivityTimeoutSecs`. It needs no administrator rights, changes nothing, and opens no extra terminal.
+
+```powershell
+iwr -UseBasicParsing 'https://raw.githubusercontent.com/AfraIsNotAvailable/teams-idler/main/Verify-TeamsIdler.ps1' -OutFile "$env:TEMP\Verify-TeamsIdler.ps1"; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\Verify-TeamsIdler.ps1"
+```
+
+Save a plain-text copy too (handy for pasting into a chat):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\Verify-TeamsIdler.ps1" -OutFile "$env:USERPROFILE\Desktop\teams-idler-verify.txt"
+```
+
+Output uses `[PASS]`, `[WARN]`, `[FAIL]`, and `[INFO]` lines, then an overall `PASS`/`FAIL`. Exit code is `0` when there are no failures, `1` otherwise.
+
+A warning for "No Teams window detected" is normal when Teams is closed; the runtime can only nudge Teams once a Teams window is open.
+
+## Inspect how the PC is managed (read-only)
+
+`Get-ManagementInventory.ps1` gathers management and security posture information using ordinary built-in Windows tools and read-only cmdlets:
+
+- Domain join, Microsoft Entra ID join, tenant details, and `dsregcmd /status` fields
+- MDM enrollment registry entries (filtering out unrelated provisioning keys), `EnterpriseMgmt` tasks, Intune Management Extension, Company Portal, and PolicyManager CSP values
+- Configuration Manager (SCCM/MECM) service / registry / `root/ccm` indicators
+- `gpresult /r` output and explicitly configured registry policies (`SOFTWARE\Policies`, legacy `CurrentVersion\Policies`, browser policies, Windows Update policy)
+- Microsoft Defender status/preferences/ASR, Device Guard/VBS, AppLocker, active CodeIntegrity policy files, BitLocker, firewall profiles
+- WinHTTP/WinINET proxy, network profiles, DNS suffix settings, NRPT rules, VPN profiles
+- Local Administrators, enabled local users, UAC, PowerShell execution/logging policy, RDP/Remote Assistance, LAPS indicators
+- Services and installed software matching common management/security/remote-support products, plus non-Microsoft scheduled tasks
+
+Run it:
+
+```powershell
+iwr -UseBasicParsing 'https://raw.githubusercontent.com/AfraIsNotAvailable/teams-idler/main/Get-ManagementInventory.ps1' -OutFile "$env:TEMP\Get-ManagementInventory.ps1"; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\Get-ManagementInventory.ps1" -OutFile "$env:USERPROFILE\Desktop\management-inventory.txt"
+```
+
+Run it from an **elevated** PowerShell if you also want the computer-scope `gpresult` section and BitLocker details; as a normal user those show as access denied/unavailable, which is expected.
+
+Read-only note: the script does not change settings, install software, start/stop services, or call external hosts. It also does not attempt to evade or bypass monitoring. Any PowerShell execution can still appear in Script Block Logging, transcription, EDR, or similar controls; no script can guarantee zero logging. Some management controls are not visible from a standard user account, and missing indicators do not prove a device is unmanaged.
+
+## Repo contents
+
+| File | Purpose |
+| --- | --- |
+| `TeamsIdler.ps1` | Installer, uninstaller, and hidden runtime (`-Install`, `-Uninstall`, `-Run`) |
+| `Verify-TeamsIdler.ps1` | Read-only install verification |
+| `Get-ManagementInventory.ps1` | Read-only management/security posture inventory |
+| `README.md` | This file |
+
 ## Custom timing
 
 Re-run the installed script with different values. It updates the task in place:
@@ -75,6 +133,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Teams
 ```
 
 This stops and unregisters the task and removes `%LOCALAPPDATA%\TeamsIdler`. It does **not** revert sleep/screen timeouts or sign-in settings. Restore those in **Settings > System > Power & battery** (or **Power & sleep**) and **Settings > Accounts > Sign-in options** if desired.
+
+## Tested on
+
+- Windows 11 Pro 24H2 (build 26100.1742), Windows PowerShell 5.1, in a QEMU/KVM VM with UEFI and an emulated TPM 2.0.
+- Install, scheduled task logon start, restart persistence, log output, `Verify-TeamsIdler.ps1`, and `Get-ManagementInventory.ps1` were exercised in that VM.
 
 ## Limitations
 
