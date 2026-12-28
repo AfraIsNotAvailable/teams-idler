@@ -81,6 +81,7 @@ This stops and unregisters the task and removes `%LOCALAPPDATA%\TeamsIdler`. It 
 - Teams must be running with a window (minimized is fine). If it is fully closed or has no window, the idler does nothing.
 - Teams can still override your status for meetings, calls, screen sharing, calendar events, or Out of Office.
 - Locking Windows (`Win+L`) or group policies that enforce lock/sleep settings will still make you Away or Offline. Managed devices may reapply those policies after setup.
+- A screen saver set to require sign-in after less than 90 seconds can lock the PC before the idler triggers.
 - The script does not bypass Teams admin policies or presence controls.
 - If your PC is managed by an organization, the sign-in registry change may be blocked or reverted by policy.
 

@@ -415,6 +415,9 @@ public static class TeamsIdlerNative
     [DllImport("user32.dll")]
     private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
 
@@ -494,6 +497,16 @@ public static class TeamsIdlerNative
         {
             if (attachedTarget) AttachThreadInput(currentThread, targetThread, false);
             if (attachedForeground) AttachThreadInput(currentThread, foregroundThread, false);
+        }
+
+        if (GetForegroundWindow() != hWnd)
+        {
+            // Foreground-lock fallback: a harmless Alt tap lets a background
+            // process hand focus to the target window.
+            keybd_event(0x12, 0, 0, UIntPtr.Zero);
+            keybd_event(0x12, 0, 2, UIntPtr.Zero);
+            BringWindowToTop(hWnd);
+            SetForegroundWindow(hWnd);
         }
 
         return GetForegroundWindow() == hWnd;
