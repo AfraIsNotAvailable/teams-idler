@@ -21,8 +21,9 @@ Requires Windows 10 or 11 with Windows PowerShell 5.1+.
 ### UAC and extra PowerShell windows
 
 - **Already-elevated PowerShell:** there is no UAC prompt and **no second terminal**. Setup runs in the current window; the runtime loop runs hidden under Task Scheduler.
-- **Normal (non-elevated) PowerShell:** the script self-elevates. Windows shows one UAC prompt, opens one elevated PowerShell window for setup, and that window closes when setup finishes.
-- The background loop is a hidden `powershell.exe -WindowStyle Hidden` process, not an interactive terminal. If a PowerShell window stays open after setup, it is not the idler loop; check the verification script and `Get-CimInstance Win32_Process`.
+- **Normal (non-elevated) PowerShell:** the script self-elevates. Windows shows one UAC prompt; the elevated setup runs in a **hidden** PowerShell window, its output is printed back in your original window, and the hidden setup exits immediately. No second terminal window opens or stays behind.
+- The background loop is a hidden `powershell.exe -WindowStyle Hidden` process with a hidden console host, not an interactive terminal.
+- If you want to remove the extra terminal window that was left by an older version, close it once or reboot; reinstalling with the current `TeamsIdler.ps1` no longer creates it.
 
 ## What setup does
 

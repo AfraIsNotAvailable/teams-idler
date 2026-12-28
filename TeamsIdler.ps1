@@ -57,7 +57,11 @@ param(
     [int]$PollMilliseconds = 200,
 
     [string]$TargetUser,
-    [string]$InstallDir
+    [string]$InstallDir,
+
+    # Internal: when self-elevating, the hidden elevated instance writes its console
+    # output here so the original window can print it after the child exits.
+    [string]$ElevationOutputFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -155,7 +159,8 @@ function Stop-IdlerRuntime {
 function Invoke-SelfElevation {
     param(
         [string]$ScriptPath,
-        [string]$ArgumentLine
+        [string]$ArgumentLine,
+        [string]$OutputFile
     )
 
     if (-not $ScriptPath) {
@@ -164,10 +169,24 @@ function Invoke-SelfElevation {
 
     $exe = (Get-Process -Id $PID).Path
     try {
-        $process = Start-Process -FilePath $exe -Verb RunAs -ArgumentList $ArgumentLine -Wait -PassThru
+        # Hidden elevation: the user sees the UAC prompt, but no second terminal
+        # window appears. The elevated child writes its output to OutputFile.
+        $process = Start-Process -FilePath $exe -Verb RunAs -ArgumentList $ArgumentLine -WindowStyle Hidden -Wait -PassThru
     } catch {
+        if ($OutputFile) { Remove-Item -LiteralPath $OutputFile -Force -ErrorAction SilentlyContinue }
         Write-Host "Elevation was cancelled or failed: $($_.Exception.Message)" -ForegroundColor Red
         exit 1
+    }
+
+    if ($OutputFile -and (Test-Path -LiteralPath $OutputFile)) {
+        try {
+            $captured = Get-Content -LiteralPath $OutputFile -Raw -ErrorAction Stop
+            if ($captured) { Write-Host $captured.TrimEnd() }
+        } catch {
+            Write-Host "Elevated setup finished (exit code $($process.ExitCode)); output could not be read from $OutputFile" -ForegroundColor Yellow
+        } finally {
+            Remove-Item -LiteralPath $OutputFile -Force -ErrorAction SilentlyContinue
+        }
     }
     exit $process.ExitCode
 }
@@ -656,11 +675,14 @@ if (-not (Test-IsAdministrator) -and ($Install -or $Uninstall)) {
         )
     }
 
+    $outputFile = Join-Path ([System.IO.Path]::GetTempPath()) ('TeamsIdler-elevated-' + [guid]::NewGuid().ToString('N') + '.txt')
+    $modeArguments += @('-ElevationOutputFile', $outputFile)
+
     $quotedArguments = foreach ($argument in $modeArguments) {
         if ($argument -match '\s') { '"' + $argument + '"' } else { $argument }
     }
     $argumentLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" ' + ($quotedArguments -join ' ')
-    Invoke-SelfElevation -ScriptPath $PSCommandPath -ArgumentLine $argumentLine
+    Invoke-SelfElevation -ScriptPath $PSCommandPath -ArgumentLine $argumentLine -OutputFile $outputFile
 }
 
 if ($Run) {
@@ -669,11 +691,31 @@ if ($Run) {
 }
 
 if ($Install) {
+    if ($ElevationOutputFile) {
+        $code = 0
+        try {
+            Install-TeamsIdler -InstallPath $InstallDir -User $TargetUser -Idle $IdleSeconds -Interval $NudgeIntervalSeconds -Poll $PollMilliseconds *>> $ElevationOutputFile
+        } catch {
+            try { ('ERROR: ' + $_.Exception.Message) | Out-File -LiteralPath $ElevationOutputFile -Append -Encoding Unicode -ErrorAction SilentlyContinue } catch { }
+            $code = 1
+        }
+        exit $code
+    }
     Install-TeamsIdler -InstallPath $InstallDir -User $TargetUser -Idle $IdleSeconds -Interval $NudgeIntervalSeconds -Poll $PollMilliseconds
     exit 0
 }
 
 if ($Uninstall) {
+    if ($ElevationOutputFile) {
+        $code = 0
+        try {
+            Uninstall-TeamsIdler -InstallPath $InstallDir *>> $ElevationOutputFile
+        } catch {
+            try { ('ERROR: ' + $_.Exception.Message) | Out-File -LiteralPath $ElevationOutputFile -Append -Encoding Unicode -ErrorAction SilentlyContinue } catch { }
+            $code = 1
+        }
+        exit $code
+    }
     Uninstall-TeamsIdler -InstallPath $InstallDir
     exit 0
 }
