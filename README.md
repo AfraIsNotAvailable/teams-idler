@@ -91,7 +91,7 @@ A warning for "No Teams window detected" is normal when Teams is closed; the run
 - MDM enrollment registry entries (filtering out unrelated provisioning keys), `EnterpriseMgmt` tasks, Intune Management Extension, Company Portal, and PolicyManager CSP values
 - Configuration Manager (SCCM/MECM) service / registry / `root/ccm` indicators
 - `gpresult /r` output and explicitly configured registry policies (`SOFTWARE\Policies`, legacy `CurrentVersion\Policies`, browser policies, Windows Update policy)
-- Microsoft Defender status/preferences/ASR, Device Guard/VBS, AppLocker, active CodeIntegrity policy files, BitLocker, firewall profiles
+- Microsoft Defender status/preferences/ASR, third-party antivirus products registered with Windows Security Center, Device Guard/VBS, AppLocker, active CodeIntegrity policy files, BitLocker, firewall profiles
 - WinHTTP/WinINET proxy, network profiles, DNS suffix settings, NRPT rules, VPN profiles
 - Local Administrators, enabled local users, UAC, PowerShell execution/logging policy, RDP/Remote Assistance, LAPS indicators
 - Services and installed software matching common management/security/remote-support products, plus non-Microsoft scheduled tasks

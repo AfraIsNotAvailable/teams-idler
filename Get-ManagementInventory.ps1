@@ -40,8 +40,8 @@ param(
 $ErrorActionPreference = 'Continue'
 $script:ReportLines = New-Object System.Collections.ArrayList
 $script:Summary = New-Object System.Collections.ArrayList
-$script:SoftwarePattern = 'Intune|Configuration Manager|CrowdStrike|SentinelOne|Tanium|Qualys|Nessus|Zscaler|GlobalProtect|AnyConnect|Netskope|Umbrella|Splunk|Sysmon|Elastic|Carbon Black|Cortex|Cylance|Trellix|McAfee|Symantec|Forcepoint|VMware Horizon|Workspace ONE|AirWatch|MobileIron|BlackBerry|TeamViewer|AnyDesk|ScreenConnect|ConnectWise|NinjaOne|Atera|Kaseya|Splashtop|LogMeIn|GoTo|VNC|SolarWinds|Dameware|Lansweeper|PDQ|ManageEngine|Company Portal|LAPS'
-$script:AgentPattern = 'intune|ccmexec|defender|windefend|sense|mssec|csagent|csfalcon|crowdstrike|sentinel|tanium|qualys|nessus|osquery|splunk|sysmon|elastic|endgame|cylance|cortex|zscaler|netskope|umbrella|globalprotect|anyconnect|pangp|velocloud|forcepoint|mcafee|trellix|carbonblack|vmware|airwatch|workspaceone|mobileiron|blackberry|laps|teamviewer|anydesk|screenconnect|connectwise|ninja|atera|kaseya|splashtop|logmein|goto|tightvnc|tvnserver|winvnc|realvnc|vncserver|veeam|druva|solarwinds|dameware|lansweeper|pdq|manageengine|jamf|kandji|addigy|filewave'
+$script:SoftwarePattern = 'Intune|Configuration Manager|CrowdStrike|SentinelOne|Tanium|Qualys|Nessus|Zscaler|GlobalProtect|AnyConnect|Netskope|Umbrella|Splunk|Sysmon|Elastic|Carbon Black|Cortex|Cylance|Trellix|McAfee|Symantec|Forcepoint|VMware Horizon|Workspace ONE|AirWatch|MobileIron|BlackBerry|TeamViewer|AnyDesk|ScreenConnect|ConnectWise|NinjaOne|Atera|Kaseya|Splashtop|LogMeIn|GoTo|VNC|SolarWinds|Dameware|Lansweeper|PDQ|ManageEngine|Company Portal|LAPS|ESET|Kaspersky|Bitdefender|Norton|Avast|AVG|Malwarebytes|Sophos|Trend Micro|Webroot|F-Secure|Emsisoft|VIPRE|G Data'
+$script:AgentPattern = 'intune|ccmexec|defender|windefend|sense|mssec|csagent|csfalcon|crowdstrike|sentinel|tanium|qualys|nessus|osquery|splunk|sysmon|elastic|endgame|cylance|cortex|zscaler|netskope|umbrella|globalprotect|anyconnect|pangp|velocloud|forcepoint|mcafee|trellix|carbonblack|vmware|airwatch|workspaceone|mobileiron|blackberry|laps|teamviewer|anydesk|screenconnect|connectwise|ninja|atera|kaseya|splashtop|logmein|goto|tightvnc|tvnserver|winvnc|realvnc|vncserver|veeam|druva|solarwinds|dameware|lansweeper|pdq|manageengine|jamf|kandji|addigy|filewave|eset|kaspersky|bitdefender|norton|avast|avg|malwarebytes|sophos|trendmicro|webroot|f-secure|emsisoft|vipre|gdata'
 
 function Add-ReportLine {
     param(
@@ -490,6 +490,25 @@ else { Add-Summary 'Windows Update for Business / WSUS policy configured' }
 # 6. Defender, Device Guard, AppLocker, WDAC, BitLocker, firewall
 # ---------------------------------------------------------------------------
 Add-Section '6. Security and application control'
+
+Add-ReportLine '  --- Antivirus products registered with Windows Security Center ---' 'Gray'
+try {
+    $avProducts = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName 'AntiVirusProduct' -ErrorAction Stop)
+    if ($avProducts.Count -eq 0) {
+        Add-ReportLine '    (none registered)'
+    } else {
+        $avNames = @()
+        foreach ($av in $avProducts) {
+            $stateHex = 'unknown'
+            try { $stateHex = '0x{0:X8}' -f [uint32]$av.productState } catch { }
+            Add-ReportLine ("    {0} | productState={1} | exe={2}" -f $av.displayName, $stateHex, $av.pathToSignedProductExe)
+            $avNames += [string]$av.displayName
+        }
+        Add-Summary ("Antivirus products registered with Security Center: {0}" -f ($avNames -join ', '))
+    }
+} catch {
+    Add-ReportLine ("    unavailable: " + $_.Exception.Message)
+}
 
 if (Test-Command 'Get-MpComputerStatus') {
     try {
